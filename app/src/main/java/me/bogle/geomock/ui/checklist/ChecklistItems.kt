@@ -132,22 +132,17 @@ private fun ChecklistPreview() = GeoMockThemedPreview {
         checklistItems = listOf(
             ChecklistItem(
                 type = ChecklistItemType.PERMISSIONS,
-                description = "Fine location access permission is required",
+                description = "Location permissions are required",
                 completionState = ChecklistItemState.COMPLETE
             ),
             ChecklistItem(
-                type = ChecklistItemType.DEVELOPER_SETTINGS,
-                description = "Developer options must be enabled",
+                type = ChecklistItemType.MOCK_LOCATION_PROVIDER,
+                description = "Developer options must be on and GeoMock chosen as the mock location app",
                 completionState = ChecklistItemState.IN_PROGRESS
             ),
             ChecklistItem(
-                type = ChecklistItemType.DEVELOPER_SETTINGS,
-                description = "Developer options must be enabled",
-                completionState = ChecklistItemState.LOCKED
-            ),
-            ChecklistItem(
                 type = ChecklistItemType.MOCK_LOCATION_PROVIDER,
-                description = "GeoMock must be set as the system's mock location provider",
+                description = "Developer options must be on and GeoMock chosen as the mock location app",
                 completionState = ChecklistItemState.INCOMPLETE
             )
         ),

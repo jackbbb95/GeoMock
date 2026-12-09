@@ -117,7 +117,6 @@ fun ChecklistDialog() {
                             ChecklistItems(
                                 checklistItems = listOf(
                                     state.permissionsItem,
-                                    state.developerOptionsItem,
                                     state.mockLocationProviderItem
                                 ),
                                 onClick = { item ->
