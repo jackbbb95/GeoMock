@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.bogle.geomock.location.MockLocationProviderManager
 import me.bogle.geomock.location.MockLocationProviderState
-import me.bogle.geomock.ui.checklist.SettingsConstants.EXTRA_BUILD_NUMBER
 import me.bogle.geomock.ui.checklist.SettingsConstants.EXTRA_FRAGMENT_ARG_KEY
 import me.bogle.geomock.ui.checklist.SettingsConstants.EXTRA_MOCK_LOCATION_APP
 import me.bogle.geomock.ui.checklist.SettingsConstants.EXTRA_SHOW_FRAGMENT_ARGUMENTS
@@ -56,15 +55,11 @@ class ChecklistViewModel @Inject constructor(
                 Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
 
-            // Read from the Global table: DEVELOPMENT_SETTINGS_ENABLED lives there, so
-            // Settings.Secure always returned the default and the checklist could never
-            // complete — which left the dialog up forever and re-ran the mock provider check
-            // on every resume.
-            val isDeveloperOptionsEnabled = Settings.Global.getInt(
-                context.contentResolver,
-                Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
-                0
-            ) == 1
+            // Developer options cannot be detected: since Android 17
+            // Settings.Global.DEVELOPMENT_SETTINGS_ENABLED is @Readable(redactedValue = "0") and
+            // always reads 0 for third-party apps. Selecting GeoMock as the mock location app
+            // requires them, so the app-op below stands in for both steps and the dialog can
+            // still complete.
 
             // Minimum load time
             delay(1000)
@@ -78,20 +73,11 @@ class ChecklistViewModel @Inject constructor(
                     description = "Location permissions are required",
                     completionState = if (hasFineLocationPermission) ChecklistItemState.COMPLETE else ChecklistItemState.INCOMPLETE
                 ),
-                developerOptionsItem = ChecklistItem(
-                    type = ChecklistItemType.DEVELOPER_SETTINGS,
-                    description = "Developer options must be enabled",
-                    completionState = when {
-                        !hasFineLocationPermission -> ChecklistItemState.LOCKED
-                        isDeveloperOptionsEnabled -> ChecklistItemState.COMPLETE
-                        else -> ChecklistItemState.INCOMPLETE
-                    }
-                ),
                 mockLocationProviderItem = ChecklistItem(
                     type = ChecklistItemType.MOCK_LOCATION_PROVIDER,
-                    description = "GeoMock must be set as the system's mock location provider",
+                    description = "Developer options must be on and GeoMock chosen as the mock location app",
                     completionState = when {
-                        !hasFineLocationPermission || !isDeveloperOptionsEnabled -> ChecklistItemState.LOCKED
+                        !hasFineLocationPermission -> ChecklistItemState.LOCKED
                         isSetAsMockLocationProvider -> ChecklistItemState.COMPLETE
                         else -> ChecklistItemState.INCOMPLETE
                     }
@@ -109,7 +95,6 @@ class ChecklistViewModel @Inject constructor(
     ) {
         when (checklistItemType) {
             ChecklistItemType.PERMISSIONS -> handleAskingForPermissions(onRequestPermissions)
-            ChecklistItemType.DEVELOPER_SETTINGS -> handleEnablingDeveloperOptions(context)
             ChecklistItemType.MOCK_LOCATION_PROVIDER -> handleSettingMockLocationProvider(context)
         }
     }
@@ -126,29 +111,6 @@ class ChecklistViewModel @Inject constructor(
                 )
 
                 onRequestPermissions()
-
-                // New state will be reduced in ON_RESUME
-            }
-        }
-    }
-
-    private fun handleEnablingDeveloperOptions(context: Context) {
-        viewModelScope.launch {
-            (_uiState.value as? ChecklistState.Incomplete)?.let { current ->
-                reduceState(
-                    newState = current.copy(
-                        developerOptionsItem = current.developerOptionsItem.copy(
-                            completionState = ChecklistItemState.IN_PROGRESS
-                        )
-                    )
-                )
-
-                val intent = Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).apply {
-                    val bundle = bundleOf(EXTRA_FRAGMENT_ARG_KEY to EXTRA_BUILD_NUMBER)
-                    putExtra(EXTRA_SHOW_FRAGMENT_ARGUMENTS, bundle)
-                }
-
-                context.startActivitySafely(intent)
 
                 // New state will be reduced in ON_RESUME
             }
@@ -182,7 +144,6 @@ class ChecklistViewModel @Inject constructor(
         _uiState.update {
             if (
                 newState.permissionsItem.completionState == ChecklistItemState.COMPLETE &&
-                newState.developerOptionsItem.completionState == ChecklistItemState.COMPLETE &&
                 newState.mockLocationProviderItem.completionState == ChecklistItemState.COMPLETE
 
             ) {
@@ -211,7 +172,6 @@ sealed interface ChecklistState {
     data object Loading : ChecklistState
     data class Incomplete(
         val permissionsItem: ChecklistItem,
-        val developerOptionsItem: ChecklistItem,
         val mockLocationProviderItem: ChecklistItem
     ) : ChecklistState
 
@@ -225,7 +185,7 @@ data class ChecklistItem(
 )
 
 enum class ChecklistItemType {
-    PERMISSIONS, DEVELOPER_SETTINGS, MOCK_LOCATION_PROVIDER
+    PERMISSIONS, MOCK_LOCATION_PROVIDER
 }
 
 enum class ChecklistItemState {
@@ -236,6 +196,5 @@ private object SettingsConstants {
     const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
     const val EXTRA_SHOW_FRAGMENT_ARGUMENTS = ":settings:show_fragment_args"
 
-    const val EXTRA_BUILD_NUMBER = "build_number"
     const val EXTRA_MOCK_LOCATION_APP = "mock_location_app"
 }
