@@ -79,6 +79,12 @@ class AddressGeocoder @Inject constructor(
     } catch (e: IllegalArgumentException) {
         Timber.w(e, "Geocoder rejected query %s", query)
         emptyList()
+    } catch (e: RuntimeException) {
+        // The platform throws NPEs from inside the geocoder service on some
+        // devices (e.g. LocationSnapshot.setPosSource); nothing we can pass in
+        // affects that, so treat it like any other failed lookup.
+        Timber.w(e, "Geocoder crashed for %s", query)
+        null
     }
 
     private suspend fun geocode(
